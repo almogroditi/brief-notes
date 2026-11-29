@@ -1,12 +1,14 @@
 // פתקים לבריף – receives notes and incidents from the app and writes them to the sheet.
 // Notes → first tab. Incidents → tab "אירועים" (Claude moves them to the incident log).
 const SHEET_ID = '1uj8luip63Nq7_eukryeZQmGeO39hGOyVtC78ebJEwPo';
+const LOG_ID = '14bkPtjn7qJVTYnpgnTgl0iqzD8v0Tf9RLUXRD_TCwls'; // יומן אירועים חריגים - אנדורה 2027
+const STATUSES = ['טרם דווח', 'דווח', 'בטיפול', 'סגור'];
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet() { return out_({ ok: true, app: "brief-notes", v: 2 }); }
+function doGet() { return out_({ ok: true, app: "brief-notes", v: 3 }); }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -18,12 +20,27 @@ function doPost(e) {
     let sh = inc ? ss.getSheetByName('אירועים') : ss.getSheets()[0];
     if (!sh) {
       sh = ss.insertSheet('אירועים');
-      sh.appendRow(['נשלח', 'שבוע (עד יום א\')', 'אירוע', 'מזהה', 'נרשם ביומן']);
+      sh.appendRow(['נשלח', 'שבוע (עד יום א\')', 'אירוע', 'מזהה', 'נרשם ביומן', 'סטטוס דיווח']);
       sh.setFrozenRows(1); sh.setRightToLeft(true);
     }
+    if (inc && !sh.getRange(1, 6).getValue()) sh.getRange(1, 6).setValue('סטטוס דיווח');
     const id = String(d.id || '').slice(0, 64);
     const last = sh.getLastRow();
     const ids = last > 1 ? sh.getRange(2, 4, last - 1, 1).getValues().map(r => String(r[0])) : [];
+
+    if (d.action === 'status') {
+      const i = id ? ids.indexOf(id) : -1;
+      const st = STATUSES.indexOf(d.status) >= 0 ? d.status : '';
+      if (i < 0 || !st) return out_({ ok: false, error: 'not-found' });
+      sh.getRange(i + 2, 6).setValue(st);
+      // already in the incident log? update its status column (I) too
+      const m = String(sh.getRange(i + 2, 5).getValue()).match(/שורה\s*(\d+)/);
+      if (m) {
+        const log = SpreadsheetApp.openById(LOG_ID);
+        (log.getSheetByName('גיליון1') || log.getSheets()[0]).getRange(Number(m[1]), 9).setValue(st);
+      }
+      return out_({ ok: true, logged: !!m });
+    }
 
     if (d.action === 'delete') {
       const i = id ? ids.indexOf(id) : -1;

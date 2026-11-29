@@ -112,6 +112,23 @@ function render() {
     s.textContent = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][dt.getDay()] + ' ' + fmt(dt) + ' · ' + dt.toTimeString().slice(0,5) + (n.sent ? '' : ' · ממתין לשליחה');
     if (!n.sent) s.className = 'wait';
     box.append(tag, p, s);
+    if (kind === 'incident') {
+      const sel = document.createElement('select'); sel.className = 'st'; sel.setAttribute('aria-label', 'סטטוס דיווח');
+      for (const v of ['טרם דווח', 'דווח', 'בטיפול', 'סגור']) { const o = document.createElement('option'); o.value = o.textContent = v; sel.append(o); }
+      sel.value = n.status || 'טרם דווח';
+      sel.disabled = !n.sent;
+      sel.addEventListener('change', async () => {
+        const prev = n.status || 'טרם דווח'; sel.disabled = true; setStatus('מעדכן סטטוס…');
+        try {
+          const j = await post({ kind, action: 'status', id: n.id, status: sel.value });
+          n.status = sel.value; save();
+          setStatus(j.logged ? 'הסטטוס עודכן ✓ גם ביומן האירועים' : 'הסטטוס נשמר ✓ ייכנס ליומן עם האירוע', 'ok');
+        } catch (e) { sel.value = prev; setStatus('עדכון הסטטוס לא הצליח, נסה שוב', 'err'); }
+        sel.disabled = false;
+      });
+      const lab = document.createElement('label'); lab.className = 'stl'; lab.textContent = 'סטטוס דיווח: '; lab.append(sel);
+      box.append(lab);
+    }
     const del = document.createElement('button'); del.type = 'button'; del.textContent = 'מחיקה';
     del.addEventListener('click', async () => {
       if (!del.classList.contains('confirm')) { del.classList.add('confirm'); del.textContent = 'בטוח?'; setTimeout(() => { del.classList.remove('confirm'); del.textContent = 'מחיקה'; }, 3000); return; }
