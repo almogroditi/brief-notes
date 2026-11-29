@@ -1,18 +1,26 @@
-// פתקים לבריף – receives notes from the app and writes them to the sheet.
+// פתקים לבריף – receives notes and incidents from the app and writes them to the sheet.
+// Notes → first tab. Incidents → tab "אירועים" (Claude moves them to the incident log).
 const SHEET_ID = '1uj8luip63Nq7_eukryeZQmGeO39hGOyVtC78ebJEwPo';
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet() { return out_({ ok: true, app: 'brief-notes' }); }
+function doGet() { return out_({ ok: true, app: "brief-notes", v: 2 }); }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const sh = SpreadsheetApp.openById(SHEET_ID).getSheets()[0];
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const inc = d.kind === 'incident';
+    let sh = inc ? ss.getSheetByName('אירועים') : ss.getSheets()[0];
+    if (!sh) {
+      sh = ss.insertSheet('אירועים');
+      sh.appendRow(['נשלח', 'שבוע (עד יום א\')', 'אירוע', 'מזהה', 'נרשם ביומן']);
+      sh.setFrozenRows(1); sh.setRightToLeft(true);
+    }
     const id = String(d.id || '').slice(0, 64);
     const last = sh.getLastRow();
     const ids = last > 1 ? sh.getRange(2, 4, last - 1, 1).getValues().map(r => String(r[0])) : [];

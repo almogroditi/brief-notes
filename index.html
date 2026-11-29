@@ -39,7 +39,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .send:disabled{opacity:.45;cursor:default}
 .status{font-size:.85rem;min-height:1.3em;color:var(--muted)}
 .status.ok{color:var(--ok)}.status.err{color:var(--rec)}
-h2{font-size:.8rem;color:var(--muted);margin:6px 0 0;font-weight:500}
+
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
 li .t{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -48,24 +48,40 @@ li small.wait{color:var(--accent)}
 li button{background:transparent;color:var(--muted);padding:2px 8px;font-size:.8rem;border:1px solid transparent}
 li button.confirm{color:var(--rec);border-color:var(--rec)}
 .empty{color:var(--muted);font-size:.9rem;padding:8px 2px}
+.box.inc{border-color:color-mix(in srgb,var(--rec) 35%,var(--line))}
+.box.inc .send{background:var(--rec);color:#fff}
+h2.sec{font-size:.85rem;color:var(--fg);margin:4px 0 -6px;font-weight:600}
+.tag{display:inline-block;font-size:.7rem;padding:0 8px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line);margin-bottom:2px}
+li.inc .tag{color:var(--rec);border-color:var(--rec)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>פתקים לבריף</h1><span class="week" id="week"></span></header>
+  <h2 class="sec">פתק לבריף</h2>
   <div class="box">
-    <textarea id="note" placeholder="מה קרה? למשל: אוטובוס 1 יצא 10 דק' באיחור, משפחת כהן – מזוודה לא הגיעה…" aria-label="פתק"></textarea>
-    <div class="partial" id="partial" hidden></div>
+    <textarea id="n-text" placeholder="מה קרה? למשל: אוטובוס 1 יצא 10 דק' באיחור, גלישת היכרות – 18 משתתפים…" aria-label="פתק לבריף"></textarea>
+    <div class="partial" id="n-partial" hidden></div>
     <div class="row">
-      <button class="mic" id="mic" type="button" aria-label="הקלטה" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <span class="hint" id="hint">אפשר ללחוץ על המיקרופון במקלדת</span>
-      <button class="send" id="send" type="button" disabled>שליחה</button>
+      <button class="mic" id="n-mic" type="button" aria-label="הקלטה" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <span class="hint" id="n-hint">אפשר ללחוץ על המיקרופון במקלדת</span>
+      <button class="send" id="n-send" type="button" disabled>שליחה</button>
+    </div>
+  </div>
+  <h2 class="sec">אירוע חריג ← ליומן האירועים</h2>
+  <div class="box inc">
+    <textarea id="i-text" placeholder="מי ומה קרה? למשל: משפחת כהן – תיק סקי אבד בהסעה" aria-label="אירוע חריג ← ליומן האירועים"></textarea>
+    <div class="partial" id="i-partial" hidden></div>
+    <div class="row">
+      <button class="mic" id="i-mic" type="button" aria-label="הקלטה" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <span class="hint" id="i-hint">אפשר ללחוץ על המיקרופון במקלדת</span>
+      <button class="send" id="i-send" type="button" disabled>שליחה ליומן</button>
     </div>
   </div>
   <div class="status" id="status" role="status"></div>
-  <h2>נשלחו השבוע (מהטלפון הזה)</h2>
+  <h2 class="sec">נשלחו השבוע (מהטלפון הזה)</h2>
   <ul id="list"></ul>
-  <div class="empty" id="empty">עוד אין פתקים השבוע. כל פתק שנשלח מכאן נכנס לבריף לטל.</div>
+  <div class="empty" id="empty">עוד לא נשלח כלום השבוע. פתקים נכנסים לבריף לטל, אירועים חריגים ליומן האירועים.</div>
 </div>
 <script src="config.js"></script>
 <script src="app.js"></script>
