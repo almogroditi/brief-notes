@@ -47,6 +47,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) flus
 // Mic: Chrome speech recognition in Hebrew; elsewhere the keyboard's own mic
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let activeRec = null;
+// Mic language switch (Hebrew / English), remembered on the phone
+let micLang = store.get('bn-lang', 'he-IL');
+const langBtn = $('lang');
+const showLang = () => { langBtn.textContent = micLang === 'en-US' ? '🎤 EN' : '🎤 עב'; };
+if (SR) {
+  langBtn.hidden = false; showLang();
+  langBtn.addEventListener('click', () => {
+    micLang = micLang === 'en-US' ? 'he-IL' : 'en-US'; store.set('bn-lang', micLang); showLang();
+    if (activeRec) { try { activeRec.stop(); } catch (e) {} }
+    setStatus(micLang === 'en-US' ? 'Mic: English' : 'מיקרופון: עברית');
+  });
+}
+const OFFLINE_MIC = 'אין אינטרנט – ההקלטה לא עובדת בלי אינטרנט. אפשר להקליד (או מיקרופון המקלדת) וזה יישלח לבד כשיחזור החיבור';
 
 function setupComposer(kind, prefix) {
   const ta = $(prefix + '-text'), send = $(prefix + '-send'), mic = $(prefix + '-mic'), hint = $(prefix + '-hint'), partial = $(prefix + '-partial');
@@ -76,8 +89,9 @@ function setupComposer(kind, prefix) {
   mic.hidden = false; hint.textContent = '';
   mic.addEventListener('click', () => {
     if (listening) { stopMic(); return; }
+    if (!navigator.onLine) { setStatus(OFFLINE_MIC, 'err'); ta.focus(); return; }
     if (activeRec) { try { activeRec.stop(); } catch (e) {} }
-    rec = new SR(); activeRec = rec; rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = true;
+    rec = new SR(); activeRec = rec; rec.lang = micLang; rec.interimResults = true; rec.continuous = true;
     rec.onstart = () => { listening = true; mic.classList.add('on'); };
     rec.onresult = e => {
       let interim = '';
@@ -90,6 +104,7 @@ function setupComposer(kind, prefix) {
     };
     rec.onerror = e => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { mic.hidden = true; hint.textContent = 'אין הרשאה למיקרופון – אפשר ללחוץ על המיקרופון במקלדת'; }
+      else if (e.error === 'network') { setStatus(OFFLINE_MIC, 'err'); ta.focus(); }
       else if (e.error !== 'no-speech' && e.error !== 'aborted') setStatus('ההקלטה נעצרה, נסה שוב', 'err');
     };
     rec.onend = () => { listening = false; mic.classList.remove('on'); partial.hidden = true; if (activeRec === rec) activeRec = null; };

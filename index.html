@@ -54,12 +54,13 @@ h2.sec{font-size:.85rem;color:var(--fg);margin:4px 0 -6px;font-weight:600}
 .tag{display:inline-block;font-size:.7rem;padding:0 8px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line);margin-bottom:2px}
 li.inc .tag{color:var(--rec);border-color:var(--rec)}
 .stl{display:block;margin-top:6px;font-size:.8rem;color:var(--muted)}
+.lang{background:var(--card);color:var(--fg);border:1px solid var(--line);padding:4px 12px;font-size:.85rem;font-weight:600}
 select.st{font:inherit;font-size:.85rem;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>פתקים לבריף</h1><span class="week" id="week"></span></header>
+  <header><h1>פתקים לבריף</h1><span class="week" id="week"></span><button class="lang" id="lang" type="button" aria-label="שפת ההקלטה" hidden>🎤 עב</button></header>
   <h2 class="sec">פתק לבריף</h2>
   <div class="box">
     <textarea id="n-text" placeholder="מה קרה? למשל: אוטובוס 1 יצא 10 דק' באיחור, גלישת היכרות – 18 משתתפים…" aria-label="פתק לבריף"></textarea>
