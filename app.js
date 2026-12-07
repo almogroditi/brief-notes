@@ -114,6 +114,18 @@ function setupComposer(kind, prefix) {
 setupComposer('note', 'n');
 setupComposer('incident', 'i');
 
+// A link can fill a box but never sends: ?note=... or ?incident=... (Jarvis uses this, then you press send yourself)
+(function prefill() {
+  let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  const which = q.get('note') != null ? ['n-text', q.get('note')] : q.get('incident') != null ? ['i-text', q.get('incident')] : null;
+  if (!which || !which[1].trim()) return;
+  const ta = $(which[0]); ta.value = which[1].trim().slice(0, 5000);
+  ta.dispatchEvent(new Event('input'));
+  setStatus('מילאתי לך את הפתק – תבדוק ולחץ שליחה');
+  ta.scrollIntoView({ block: 'center' });
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+})();
+
 function render() {
   const week = items.filter(n => n.week === WEEK);
   list.replaceChildren(); empty.hidden = week.length > 0;
