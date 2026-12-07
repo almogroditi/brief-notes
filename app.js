@@ -114,15 +114,16 @@ function setupComposer(kind, prefix) {
 setupComposer('note', 'n');
 setupComposer('incident', 'i');
 
-// A link can fill a box but never sends: ?note=... or ?incident=... (Jarvis uses this, then you press send yourself)
+// A link fills a box: ?note=... or ?incident=... Only with &send=1 does it also press send (Jarvis does that after you say yes)
 (function prefill() {
   let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
   const which = q.get('note') != null ? ['n-text', q.get('note')] : q.get('incident') != null ? ['i-text', q.get('incident')] : null;
   if (!which || !which[1].trim()) return;
   const ta = $(which[0]); ta.value = which[1].trim().slice(0, 5000);
   ta.dispatchEvent(new Event('input'));
-  setStatus('מילאתי לך את הפתק – תבדוק ולחץ שליחה');
-  ta.scrollIntoView({ block: 'center' });
+  const go = q.get('send') === '1';   // Jarvis asked "should I send it?" and you said yes: press the box's own send button
+  if (go) { $(which[0] === 'n-text' ? 'n-send' : 'i-send').click(); }
+  else { setStatus('מילאתי לך את הפתק – תבדוק ולחץ שליחה'); ta.scrollIntoView({ block: 'center' }); }
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 })();
 
