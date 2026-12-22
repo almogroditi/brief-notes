@@ -8,7 +8,7 @@ function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet() { return out_({ ok: true, app: "brief-notes", v: 4 }); }
+function doGet() { return out_({ ok: true, app: "brief-notes", v: 5 }); }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -32,7 +32,16 @@ function doPost(e) {
         return maps[k];
       };
       (d.items || []).slice(0, 300).forEach(it => { const v = get_(it.kind === 'incident')[String(it.id)]; if (v) states[it.id] = v; });
-      return out_({ ok: true, states });
+      let banner = '';
+      const ms = ss.getSheetByName('מצב'); // tab "מצב": A = week (YYYY-MM-DD), B = text shown in the app (e.g. the draft to Tal is ready)
+      if (ms && ms.getLastRow() > 0 && d.week) ms.getRange(1, 1, ms.getLastRow(), 2).getDisplayValues().forEach(r => { if (r[0] === String(d.week)) banner = r[1]; });
+      return out_({ ok: true, states, banner });
+    }
+
+    if (d.action === 'guests') { // tab "אורחים": A group (arrival Sunday YYYY-MM-DD) | B name | C PNR | D hotel
+      const gs = ss.getSheetByName('אורחים'); let list = [];
+      if (gs && gs.getLastRow() > 1) list = gs.getRange(2, 1, gs.getLastRow() - 1, 4).getDisplayValues().filter(r => r[0] === String(d.group) && r[1]).map(r => [r[1], r[2], r[3]]);
+      return out_({ ok: true, guests: list.slice(0, 800) });
     }
 
     const inc = d.kind === 'incident';
@@ -60,6 +69,17 @@ function doPost(e) {
         (log.getSheetByName('גיליון1') || log.getSheets()[0]).getRange(Number(m[1]), 9).setValue(st);
       }
       return out_({ ok: true, logged: !!m });
+    }
+
+    if (d.action === 'edit') { // change the text of an item that has not been used yet
+      const i = id ? ids.indexOf(id) : -1;
+      if (i < 0) return out_({ ok: false, error: 'not-found' });
+      if (String(sh.getRange(i + 2, 5).getValue()).trim()) return out_({ ok: false, error: 'used' });
+      let t = String(d.text || '').trim().slice(0, 5000);
+      if (!t) return out_({ ok: false, error: 'empty' });
+      if (/^[=+\-@]/.test(t)) t = "'" + t;
+      sh.getRange(i + 2, 3).setValue(t);
+      return out_({ ok: true });
     }
 
     if (d.action === 'delete') {

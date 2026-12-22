@@ -61,15 +61,25 @@ select.st{font:inherit;font-size:.85rem;padding:4px 8px;border-radius:8px;border
 .dt{font-size:.8rem;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dt input{font:inherit;font-size:.85rem;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 li small.state{color:var(--ok)}
+.banner{background:color-mix(in srgb,var(--ok) 15%,var(--card));border:1px solid var(--ok);border-radius:12px;padding:8px 12px;font-size:.9rem}
+#g-q{font:inherit;width:100%;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.chip.g{text-align:start}
+.acts{display:flex;flex-direction:column;gap:2px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>פתקים לבריף</h1><span class="week" id="week"></span><button class="lang" id="lang" type="button" aria-label="שפת ההקלטה" hidden>🎤 עב</button></header>
+  <div class="banner" id="banner" hidden></div>
+  <section id="g-sec" hidden>
+    <h2 class="sec">חיפוש אורח</h2>
+    <input id="g-q" type="search" dir="ltr" placeholder="שם או PNR – לחץ על אורח כדי להוסיף אותו לפתק" autocomplete="off">
+    <div class="chips" id="g-res"></div>
+  </section>
   <h2 class="sec">פתק לבריף</h2>
   <div class="box">
     <div class="chips" id="n-chips"></div>
-    <textarea id="n-text" dir="auto" placeholder="מה קרה? למשל: אוטובוס 1 יצא 10 דק' באיחור, גלישת היכרות – 18 משתתפים…" aria-label="פתק לבריף"></textarea>
+    <textarea id="n-text" dir="rtl" placeholder="מה קרה? למשל: אוטובוס 1 יצא 10 דק' באיחור, גלישת היכרות – 18 משתתפים…" aria-label="פתק לבריף"></textarea>
     <div class="partial" id="n-partial" hidden></div>
     <div class="row">
       <button class="mic" id="n-mic" type="button" aria-label="הקלטה" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -79,7 +89,7 @@ li small.state{color:var(--ok)}
   </div>
   <h2 class="sec">אירוע חריג ← ליומן האירועים</h2>
   <div class="box inc">
-    <textarea id="i-text" dir="auto" placeholder="מי ומה קרה? למשל: משפחת כהן – תיק סקי אבד בהסעה" aria-label="אירוע חריג ← ליומן האירועים"></textarea>
+    <textarea id="i-text" dir="rtl" placeholder="מי ומה קרה? למשל: משפחת כהן – תיק סקי אבד בהסעה" aria-label="אירוע חריג ← ליומן האירועים"></textarea>
     <div class="partial" id="i-partial" hidden></div>
     <label class="dt">תאריך האירוע (רק אם זה לא היום): <input type="date" id="i-date"></label>
     <div class="row">
@@ -89,6 +99,7 @@ li small.state{color:var(--ok)}
     </div>
   </div>
   <div class="status" id="status" role="status"></div>
+  <div class="status" id="pend"></div>
   <h2 class="sec">נשלחו השבוע (מהטלפון הזה)</h2>
   <ul id="list"></ul>
   <div class="empty" id="empty">עוד לא נשלח כלום השבוע. פתקים נכנסים לבריף לטל, אירועים חריגים ליומן האירועים.</div>

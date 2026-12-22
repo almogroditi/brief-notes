@@ -18,6 +18,7 @@ const store = {
   get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+let editing = null; // an already sent item being edited
 let items = store.get('bn-notes', []); // {id,kind,text,at,week,sent}
 const save = () => store.set('bn-notes', items);
 const SENT_MSG = { note: 'הפתק נשלח ✓ ייכנס לבריף', incident: 'האירוע נשלח ✓ יירשם ביומן האירועים' };
@@ -59,7 +60,8 @@ async function refreshStates() {
   const list_ = items.filter(n => n.sent && n.week === WEEK).map(n => ({ kind: n.kind || 'note', id: n.id }));
   if (!list_.length || !navigator.onLine) return;
   try {
-    const j = await post({ action: 'check', items: list_ }); let ch = false;
+    const j = await post({ action: 'check', items: list_, week: WEEK }); let ch = false;
+    $('banner').textContent = j.banner || ''; $('banner').hidden = !j.banner;
     for (const n of items) {
       const r = j.states && j.states[n.id]; if (!r) continue;
       if (n.state !== r.e) { n.state = r.e; ch = true; }
@@ -109,6 +111,14 @@ function setupComposer(kind, prefix) {
   async function doSend() {
     const text = ta.value.trim(); if (!text) return;
     if (listening) stopMic();
+    if (editing && editing.kind === kind) {
+      const e = editing;
+      if (e.sent) {
+        try { await post({ kind, action: 'edit', id: e.id, text }); }
+        catch (err) { setStatus(err.message === 'used' ? 'כבר נכנס לבריף/ליומן – אי אפשר לערוך' : 'העריכה לא הצליחה, נסה שוב', 'err'); return; }
+      }
+      e.text = text; save(); editing = null; ta.value = ''; onInput(); render(); setStatus('השינוי נשמר ✓', 'ok'); return;
+    }
     const dEl = kind === 'incident' ? $('i-date') : null;
     const n = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)), kind, text, at: Date.now(), week: WEEK, sent: false, date: dEl ? dEl.value : '' };
     if (dEl) dEl.value = '';
@@ -150,9 +160,9 @@ function setupComposer(kind, prefix) {
   });
 }
 // Quick buttons: tap to start a note, then dictate the rest
-const QUICK = ['נחיתה – ', 'אוטובוס יצא – ', 'אורח ראשון יצא מהשדה – ', 'לא הגיע – ', 'גלישת היכרות – '];
-for (const q of QUICK) {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = q.replace(/ – $/, '');
+const QUICK = ['אורח ראשון הגיע אליי בשדה', 'אוטובוס יצא', 'אוטובוס הגיע לסולדאו', 'אוטובוס הגיע לפאס'];
+for (let q of QUICK) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = q; q = q + ' – ';
   b.addEventListener('click', () => {
     const ta = $('n-text'); ta.value = ta.value ? ta.value.replace(/\s*$/, '\n') + q : q;
     ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -183,7 +193,7 @@ function render() {
     const li = document.createElement('li'); if (kind === 'incident') li.className = 'inc';
     const box = document.createElement('div'); box.className = 't';
     const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = kind === 'incident' ? 'יומן אירועים' : 'בריף';
-    const p = document.createElement('div'); p.textContent = n.text; p.dir = 'auto';
+    const p = document.createElement('div'); p.textContent = n.text; p.dir = 'rtl';
     const s = document.createElement('small'); const dt = new Date(n.at);
     s.textContent = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][dt.getDay()] + ' ' + fmt(dt) + ' · ' + dt.toTimeString().slice(0,5) + (n.date ? ' · אירוע ב־' + n.date.split('-').reverse().slice(0,2).join('/') : '') + (n.sent ? '' : ' · ממתין לשליחה');
     if (!n.sent) s.className = 'wait';
@@ -215,12 +225,51 @@ function render() {
       }
       items = items.filter(x => x.id !== n.id); save(); render(); setStatus('נמחק');
     });
-    li.append(box, del); list.append(li);
+    const canEdit = !n.sent || n.state === undefined || String(n.state).trim() === '';
+    const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = editing && editing.id === n.id ? 'ביטול עריכה' : 'עריכה'; ed.hidden = !canEdit;
+    ed.addEventListener('click', () => {
+      const ta = $(kind === 'incident' ? 'i-text' : 'n-text');
+      if (editing && editing.id === n.id) { editing = null; ta.value = ''; ta.dispatchEvent(new Event('input')); render(); setStatus(''); return; }
+      editing = n; ta.value = n.text; ta.dispatchEvent(new Event('input')); render(); ta.focus();
+      setStatus('עורך פתק – תקן ולחץ שליחה כדי לשמור את השינוי');
+    });
+    const acts = document.createElement('div'); acts.className = 'acts'; acts.append(ed, del);
+    li.append(box, acts); list.append(li);
   }
+  const pend = k => week.filter(n => (n.kind || 'note') === k && n.sent && n.state !== undefined && String(n.state).trim() === '').length;
+  const pn = pend('note'), pi = pend('incident');
+  $('pend').textContent = (pn || pi) ? 'ממתינים ליום ראשון: ' + pn + ' פתקים · ' + pi + ' אירועים' : '';
   // keep only the last 5 weeks on the phone
   const cutoff = Date.now() - 35 * 864e5; const before = items.length;
   items = items.filter(x => !x.sent || x.at > cutoff); if (items.length !== before) save();
 }
+// Guest search (list comes from the sheet, never from GitHub): tap a name to put it in the box you used last
+let lastBox = $('i-text');
+for (const id of ['n-text', 'i-text']) $(id).addEventListener('focus', () => { lastBox = $(id); });
+const GROUP = iso(start); // the group that arrived at the start of this week
+let guests = (store.get('bn-guests', {}).group === GROUP) ? store.get('bn-guests', {}).list : [];
+function renderGuests() {
+  const q = $('g-q').value.trim().toLowerCase(), res = $('g-res'); res.replaceChildren();
+  $('g-sec').hidden = !guests.length;
+  if (!q) return;
+  const toks = q.split(/\s+/);
+  guests.filter(g => toks.every(t => g.join(' ').toLowerCase().includes(t))).slice(0, 8).forEach(g => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip g';
+    b.textContent = g[0] + (g[1] ? ' · ' + g[1] : '') + (g[2] ? ' · ' + g[2] : '');
+    b.addEventListener('click', () => {
+      const ta = lastBox, add = g[0] + (g[1] ? ' (' + g[1] + ')' : '') + ' – ';
+      ta.value = ta.value ? ta.value.replace(/\s*$/, '\n') + add : add; ta.dispatchEvent(new Event('input'));
+      ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); $('g-q').value = ''; renderGuests();
+    });
+    res.append(b);
+  });
+}
+$('g-q').addEventListener('input', renderGuests);
+async function fetchGuests() {
+  if (!navigator.onLine) return;
+  try { const j = await post({ action: 'guests', group: GROUP }); guests = j.guests || []; store.set('bn-guests', { group: GROUP, list: guests }); renderGuests(); } catch (e) {}
+}
+renderGuests(); fetchGuests();
 render(); flush();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
