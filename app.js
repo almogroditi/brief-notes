@@ -26,22 +26,55 @@ function setStatus(t, cls = '') { statusEl.textContent = t; statusEl.className =
 
 async function post(body) {
   if (!URL_) throw new Error('no-url');
-  const r = await fetch(URL_, { method: 'POST', body: JSON.stringify(body) }); // text/plain → no CORS preflight
+  const code = store.get('bn-code', ''); // one-time access code, typed once on this phone (not in GitHub)
+  const r = await fetch(URL_, { method: 'POST', body: JSON.stringify(Object.assign({ code }, body)) }); // text/plain → no CORS preflight
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'failed');
   return j;
 }
 
-let flushing = false;
+let flushing = false, askedCode = false, codeFailed = false;
 async function flush() {
   if (flushing) return; flushing = true;
-  let sentNow = 0;
+  let sentNow = 0; codeFailed = false;
   for (const n of items.filter(n => !n.sent)) {
-    try { await post({ kind: n.kind || 'note', id: n.id, text: n.text, at: n.at, week: n.week }); n.sent = true; sentNow++; save(); }
-    catch (e) {}
+    try { await post({ kind: n.kind || 'note', id: n.id, text: n.text, at: n.at, week: n.week, date: n.date || '' }); n.sent = true; sentNow++; save(); }
+    catch (e) { if (e.message === 'code') { codeFailed = true; break; } }
   }
   flushing = false; render();
+  if (codeFailed) {
+    if (!askedCode) {
+      askedCode = true;
+      const c = prompt('קוד גישה לאפליקציה (מזינים פעם אחת בלבד, ונשאר בטלפון):');
+      if (c && c.trim()) { store.set('bn-code', c.trim()); askedCode = false; return flush(); }
+    }
+    setStatus('צריך קוד גישה – סגור ופתח את האפליקציה והזן אותו', 'err'); return;
+  }
   if (sentNow && statusEl.classList.contains('err')) setStatus('נשלח ✓ (היה ממתין לחיבור)', 'ok');
+  refreshStates();
+}
+
+// What happened to each sent item (read from the sheet): waiting / in the brief / logged / needs clarification
+async function refreshStates() {
+  const list_ = items.filter(n => n.sent && n.week === WEEK).map(n => ({ kind: n.kind || 'note', id: n.id }));
+  if (!list_.length || !navigator.onLine) return;
+  try {
+    const j = await post({ action: 'check', items: list_ }); let ch = false;
+    for (const n of items) {
+      const r = j.states && j.states[n.id]; if (!r) continue;
+      if (n.state !== r.e) { n.state = r.e; ch = true; }
+      if (n.kind === 'incident' && r.f && n.status !== r.f) { n.status = r.f; ch = true; }
+    }
+    if (ch) { save(); render(); }
+  } catch (e) {}
+}
+function stateText(n) {
+  if (!n.sent || n.state === undefined) return '';
+  const e = String(n.state).trim();
+  if (e.includes('צריך הבהרה')) return '❓ צריך הבהרה – תקבל שאלה';
+  if (!e) return n.kind === 'incident' ? '⏳ ממתין – יירשם ביומן ביום ראשון' : '⏳ ממתין – ייכנס לבריף ביום ראשון';
+  if (n.kind === 'incident') { const m = e.match(/שורה.*$/); return '✓ נרשם ביומן' + (m ? ' (' + m[0] + ')' : ''); }
+  return '✓ נכנס לבריף';
 }
 window.addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
@@ -76,12 +109,15 @@ function setupComposer(kind, prefix) {
   async function doSend() {
     const text = ta.value.trim(); if (!text) return;
     if (listening) stopMic();
-    const n = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)), kind, text, at: Date.now(), week: WEEK, sent: false };
+    const dEl = kind === 'incident' ? $('i-date') : null;
+    const n = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)), kind, text, at: Date.now(), week: WEEK, sent: false, date: dEl ? dEl.value : '' };
+    if (dEl) dEl.value = '';
     items.unshift(n); save();
     ta.value = ''; onInput(); render();
     setStatus('שולח…');
     await flush();
     if (n.sent) setStatus(SENT_MSG[kind], 'ok');
+    else if (codeFailed) { /* flush already said what is missing */ }
     else setStatus(URL_ ? 'אין חיבור – נשמר בטלפון וישלח לבד כשיהיה אינטרנט' : 'האפליקציה עוד לא מחוברת לגיליון – נשמר בטלפון', 'err');
   }
   send.addEventListener('click', doSend);
@@ -113,6 +149,16 @@ function setupComposer(kind, prefix) {
     try { rec.start(); } catch (e) {}
   });
 }
+// Quick buttons: tap to start a note, then dictate the rest
+const QUICK = ['נחיתה – ', 'אוטובוס יצא – ', 'אורח ראשון יצא מהשדה – ', 'לא הגיע – ', 'גלישת היכרות – '];
+for (const q of QUICK) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = q.replace(/ – $/, '');
+  b.addEventListener('click', () => {
+    const ta = $('n-text'); ta.value = ta.value ? ta.value.replace(/\s*$/, '\n') + q : q;
+    ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
+  $('n-chips').append(b);
+}
 setupComposer('note', 'n');
 setupComposer('incident', 'i');
 
@@ -137,11 +183,12 @@ function render() {
     const li = document.createElement('li'); if (kind === 'incident') li.className = 'inc';
     const box = document.createElement('div'); box.className = 't';
     const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = kind === 'incident' ? 'יומן אירועים' : 'בריף';
-    const p = document.createElement('div'); p.textContent = n.text;
+    const p = document.createElement('div'); p.textContent = n.text; p.dir = 'auto';
     const s = document.createElement('small'); const dt = new Date(n.at);
-    s.textContent = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][dt.getDay()] + ' ' + fmt(dt) + ' · ' + dt.toTimeString().slice(0,5) + (n.sent ? '' : ' · ממתין לשליחה');
+    s.textContent = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'][dt.getDay()] + ' ' + fmt(dt) + ' · ' + dt.toTimeString().slice(0,5) + (n.date ? ' · אירוע ב־' + n.date.split('-').reverse().slice(0,2).join('/') : '') + (n.sent ? '' : ' · ממתין לשליחה');
     if (!n.sent) s.className = 'wait';
     box.append(tag, p, s);
+    const stt = stateText(n); if (stt) { const x = document.createElement('small'); x.className = 'state'; x.textContent = stt; box.append(x); }
     if (kind === 'incident') {
       const sel = document.createElement('select'); sel.className = 'st'; sel.setAttribute('aria-label', 'סטטוס דיווח');
       for (const v of ['טרם דווח', 'דווח', 'בטיפול', 'סגור']) { const o = document.createElement('option'); o.value = o.textContent = v; sel.append(o); }
