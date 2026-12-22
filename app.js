@@ -35,11 +35,13 @@ async function post(body) {
 let flushing = false;
 async function flush() {
   if (flushing) return; flushing = true;
+  let sentNow = 0;
   for (const n of items.filter(n => !n.sent)) {
-    try { await post({ kind: n.kind || 'note', id: n.id, text: n.text, at: n.at, week: n.week }); n.sent = true; save(); }
+    try { await post({ kind: n.kind || 'note', id: n.id, text: n.text, at: n.at, week: n.week }); n.sent = true; sentNow++; save(); }
     catch (e) {}
   }
   flushing = false; render();
+  if (sentNow && statusEl.classList.contains('err')) setStatus('נשלח ✓ (היה ממתין לחיבור)', 'ok');
 }
 window.addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
